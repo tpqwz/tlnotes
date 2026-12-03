@@ -556,8 +556,8 @@ html[data-theme="tavern"] {
   font-smooth: never;
 }
 
-html[data-theme="pocket"] body,
-html[data-theme="pocket"] .app-frame {
+html[data-theme="pocket"][data-scheme="pocket"] body,
+html[data-theme="pocket"][data-scheme="pocket"] .app-frame {
   color-scheme: light;
   background-color: #8bac0f;
   color: #0f380f;
@@ -569,13 +569,16 @@ html[data-theme="pocket"] .app-frame {
   --color-primary-fg: #9bbc0f;
   --color-border: #306230;
   --color-rail: #306230;
-  background-image:
-    radial-gradient(ellipse at center, transparent 55%, rgba(15, 56, 15, 0.28) 100%),
-    repeating-linear-gradient(to bottom, rgba(15, 56, 15, 0.06) 0 1px, transparent 1px 3px);
+  background-image: radial-gradient(ellipse at center, transparent 55%, rgba(15, 56, 15, 0.28) 100%);
 }
 
-html[data-theme="dungeon"] body,
-html[data-theme="dungeon"] .app-frame {
+html[data-theme="pocket"] [data-timeline-scroll] {
+  background-image: repeating-linear-gradient(to bottom, rgba(15, 56, 15, 0.06) 0 1px, transparent 1px 3px);
+  background-attachment: local;
+}
+
+html[data-theme="dungeon"][data-scheme="dungeon"] body,
+html[data-theme="dungeon"][data-scheme="dungeon"] .app-frame {
   color-scheme: dark;
   background-color: #101018;
   color: #f0e6c8;
@@ -587,15 +590,19 @@ html[data-theme="dungeon"] .app-frame {
   --color-primary-fg: #1a1208;
   --color-border: #6e5c38;
   --color-rail: #1a1208;
-  background-image:
-    radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.22) 100%),
-    linear-gradient(rgba(232, 197, 71, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(232, 197, 71, 0.07) 1px, transparent 1px);
-  background-size: auto, 16px 16px, 16px 16px;
+  background-image: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.22) 100%);
 }
 
-html[data-theme="tavern"] body,
-html[data-theme="tavern"] .app-frame {
+html[data-theme="dungeon"] [data-timeline-scroll] {
+  background-image:
+    linear-gradient(rgba(232, 197, 71, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 197, 71, 0.07) 1px, transparent 1px);
+  background-size: 16px 16px, 16px 16px;
+  background-attachment: local;
+}
+
+html[data-theme="tavern"][data-scheme="tavern"] body,
+html[data-theme="tavern"][data-scheme="tavern"] .app-frame {
   color-scheme: dark;
   background-color: #3a2415;
   color: #f6e4c2;
@@ -607,6 +614,9 @@ html[data-theme="tavern"] .app-frame {
   --color-primary-fg: #2a140c;
   --color-border: #6b4428;
   --color-rail: #2a1810;
+}
+
+html[data-theme="tavern"] [data-timeline-scroll] {
   background-image: repeating-linear-gradient(
     to bottom,
     #543622 0 11px,
@@ -614,6 +624,7 @@ html[data-theme="tavern"] .app-frame {
     #2a1810 13px 15px,
     #4a301c 15px 28px
   );
+  background-attachment: local;
 }
 
 html[data-theme="pocket"] :is(.rounded-full, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .field, .modal-panel, .info-panel),
@@ -622,21 +633,21 @@ html[data-theme="tavern"] :is(.rounded-full, .rounded-md, .rounded-lg, .rounded-
   border-radius: 0;
 }
 
-html[data-theme="pocket"] :is(.lift, .modal-panel, .info-panel, #tl-composer, .field) {
+html[data-theme="pocket"][data-scheme="pocket"] :is(.lift, .modal-panel, .info-panel, #tl-composer, .field) {
   border: 3px solid #0f380f;
   background: #9bbc0f;
   color: #0f380f;
   box-shadow: inset 3px 3px 0 #c4d46a, inset -3px -3px 0 #306230;
 }
 
-html[data-theme="dungeon"] :is(.lift, .modal-panel, .info-panel, #tl-composer, .field) {
+html[data-theme="dungeon"][data-scheme="dungeon"] :is(.lift, .modal-panel, .info-panel, #tl-composer, .field) {
   border: 3px solid #e8c547;
   background: #16162a;
   color: #f0e6c8;
   box-shadow: inset 0 0 0 3px #1a1208, inset 0 0 0 5px #e8c547, 4px 4px 0 #000;
 }
 
-html[data-theme="tavern"] :is(article .lift, .modal-panel, .info-panel, #tl-composer, .field) {
+html[data-theme="tavern"][data-scheme="tavern"] :is(article .lift, .modal-panel, .info-panel, #tl-composer, .field) {
   --color-fg: #2a140c;
   --color-muted: #6b4428;
   --color-bg: #f6e4c2;
@@ -647,22 +658,22 @@ html[data-theme="tavern"] :is(article .lift, .modal-panel, .info-panel, #tl-comp
   box-shadow: inset 0 0 0 3px #e8c070, inset 0 0 0 5px #6b3a1f, 3px 3px 0 #1a0e08;
 }
 
-html[data-theme="pocket"] #tl-header {
+html[data-theme="pocket"][data-scheme="pocket"] #tl-header {
   margin-inline: 0.5rem;
   background: #0f380f;
   color: #9bbc0f;
   box-shadow: inset 0 0 0 3px #9bbc0f;
 }
 
-html[data-theme="pocket"] #tl-header :is(button, span) {
+html[data-theme="pocket"][data-scheme="pocket"] #tl-header :is(button, span) {
   color: #9bbc0f;
 }
 
-html[data-theme="pocket"] #tl-header :is(.text-muted, .text-muted\/50) {
+html[data-theme="pocket"][data-scheme="pocket"] #tl-header :is(.text-muted, .text-muted\/50) {
   color: #8bac0f;
 }
 
-html[data-theme="dungeon"] #tl-header {
+html[data-theme="dungeon"][data-scheme="dungeon"] #tl-header {
   margin-inline: 0.5rem;
   background: #1a1208;
   color: #e8c547;
@@ -670,16 +681,16 @@ html[data-theme="dungeon"] #tl-header {
   box-shadow: inset 0 0 0 3px #1a1208, inset 0 0 0 5px #e8c547;
 }
 
-html[data-theme="dungeon"] #tl-header :is(button, span) {
+html[data-theme="dungeon"][data-scheme="dungeon"] #tl-header :is(button, span) {
   color: #f0e6c8;
 }
 
-html[data-theme="dungeon"] #tl-header :is(.text-muted, .text-muted\/50),
-html[data-theme="dungeon"] #tl-header .text-primary {
+html[data-theme="dungeon"][data-scheme="dungeon"] #tl-header :is(.text-muted, .text-muted\/50),
+html[data-theme="dungeon"][data-scheme="dungeon"] #tl-header .text-primary {
   color: #e8c547;
 }
 
-html[data-theme="tavern"] #tl-header {
+html[data-theme="tavern"][data-scheme="tavern"] #tl-header {
   margin-inline: 0.5rem;
   background: #2a1810;
   color: #f6e4c2;
@@ -687,25 +698,25 @@ html[data-theme="tavern"] #tl-header {
   box-shadow: inset 0 -4px 0 #6b3a1f, inset 0 -7px 0 #e8c070;
 }
 
-html[data-theme="tavern"] #tl-header :is(button, span) {
+html[data-theme="tavern"][data-scheme="tavern"] #tl-header :is(button, span) {
   color: #f6e4c2;
 }
 
-html[data-theme="tavern"] #tl-header :is(.text-muted, .text-muted\/50) {
+html[data-theme="tavern"][data-scheme="tavern"] #tl-header :is(.text-muted, .text-muted\/50) {
   color: #e8c070;
 }
 
-html[data-theme="pocket"] .scope-rail {
+html[data-theme="pocket"][data-scheme="pocket"] .scope-rail {
   background: #306230;
   box-shadow: inset 3px 0 0 #0f380f, inset -3px 0 0 #0f380f;
 }
 
-html[data-theme="dungeon"] .scope-rail {
+html[data-theme="dungeon"][data-scheme="dungeon"] .scope-rail {
   background: #1a1208;
   box-shadow: inset 0 0 0 3px #e8c547;
 }
 
-html[data-theme="tavern"] .scope-rail {
+html[data-theme="tavern"][data-scheme="tavern"] .scope-rail {
   background: #2a1810;
   box-shadow: inset 4px 0 0 #6b3a1f;
 }
@@ -724,17 +735,17 @@ html[data-theme="catalog"] button.lift:active:not(:disabled) {
   box-shadow: 0 0 0 #000;
 }
 
-html[data-theme="pocket"] button.lift:active:not(:disabled) {
+html[data-theme="pocket"][data-scheme="pocket"] button.lift:active:not(:disabled) {
   transform: translate(1px, 1px);
   box-shadow: inset -3px -3px 0 #c4d46a, inset 3px 3px 0 #306230;
 }
 
-html[data-theme="dungeon"] button.lift:active:not(:disabled) {
+html[data-theme="dungeon"][data-scheme="dungeon"] button.lift:active:not(:disabled) {
   transform: translate(1px, 1px);
   box-shadow: inset 0 3px 0 #000, inset 0 0 0 2px #8a7030;
 }
 
-html[data-theme="tavern"] button.lift:active:not(:disabled) {
+html[data-theme="tavern"][data-scheme="tavern"] button.lift:active:not(:disabled) {
   transform: translate(1px, 1px);
   box-shadow: inset 0 3px 0 #2a140c, inset 0 0 0 2px #a07840;
 }
@@ -917,7 +928,13 @@ html[data-theme="broadsheet"] {
 
 html[data-theme="catalog"] .app-frame {
   background-color: #65584c;
+  background-image: none;
+}
+
+html[data-theme="catalog"] [data-timeline-scroll] {
+  background-color: #65584c;
   background-image: repeating-linear-gradient(to bottom, transparent 0 32px, color-mix(in srgb, #1a140c 28%, transparent) 32px 33px);
+  background-attachment: local;
 }
 
 html[data-theme="catalog"] #tl-header {
@@ -1001,9 +1018,10 @@ html[data-theme="catalog"] .scope-rail {
   box-shadow: inset -6px 0 0 #2a241c;
 }
 
-html[data-theme="blueprint"] .app-frame {
+html[data-theme="blueprint"][data-scheme="blueprint"] .app-frame {
   color-scheme: dark;
   background-color: #0b3a66;
+  background-image: none;
   color: #e7f2ff;
   --color-bg: #0b3a66;
   --color-surface: #082c4e;
@@ -1013,29 +1031,33 @@ html[data-theme="blueprint"] .app-frame {
   --color-primary-fg: #0b3a66;
   --color-border: #7eb6e6;
   --color-rail: #082c4e;
+}
+
+html[data-theme="blueprint"] [data-timeline-scroll] {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
   background-size: 120px 120px, 120px 120px;
+  background-attachment: local;
 }
 
 html[data-theme="blueprint"] :is(.rounded-full, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .field, .modal-panel, .info-panel) {
   border-radius: 0;
 }
 
-html[data-theme="blueprint"] #tl-header {
+html[data-theme="blueprint"][data-scheme="blueprint"] #tl-header {
   background: transparent;
   color: #e7f2ff;
   border-bottom: 1px solid #e7f2ff;
   box-shadow: inset 0 -4px 0 #0b3a66, inset 0 -5px 0 #e7f2ff;
 }
 
-html[data-theme="blueprint"] #tl-header :is(button, span, .text-muted, .text-muted\/50, .text-primary) {
+html[data-theme="blueprint"][data-scheme="blueprint"] #tl-header :is(button, span, .text-muted, .text-muted\/50, .text-primary) {
   color: #e7f2ff;
 }
 
-html[data-theme="blueprint"] div.lift[data-kind],
-html[data-theme="blueprint"] :is(.modal-panel, .info-panel, #tl-composer, .field) {
+html[data-theme="blueprint"][data-scheme="blueprint"] div.lift[data-kind],
+html[data-theme="blueprint"][data-scheme="blueprint"] :is(.modal-panel, .info-panel, #tl-composer, .field) {
   position: relative;
   border: 1px solid #d6ecff;
   border-radius: 0;
@@ -1044,7 +1066,7 @@ html[data-theme="blueprint"] :is(.modal-panel, .info-panel, #tl-composer, .field
   box-shadow: none;
 }
 
-html[data-theme="blueprint"] div.lift[data-kind]::after {
+html[data-theme="blueprint"][data-scheme="blueprint"] div.lift[data-kind]::after {
   content: "";
   position: absolute;
   right: 0;
@@ -1060,24 +1082,24 @@ html[data-theme="blueprint"] div.lift[data-kind]::after {
     linear-gradient(#d6ecff, #d6ecff) 66% 0 / 1px 100% no-repeat;
 }
 
-html[data-theme="blueprint"] .rule {
+html[data-theme="blueprint"][data-scheme="blueprint"] .rule {
   background-color: transparent !important;
   background-image: repeating-linear-gradient(to right, #e7f2ff 0 10px, transparent 10px 14px) !important;
 }
 
-html[data-theme="blueprint"] [data-now] span:last-child {
+html[data-theme="blueprint"][data-scheme="blueprint"] [data-now] span:last-child {
   border: 1px solid #e7f2ff;
   padding: 0 0.4rem;
   letter-spacing: 0.18em;
 }
 
-html[data-theme="blueprint"] .scope-rail {
+html[data-theme="blueprint"][data-scheme="blueprint"] .scope-rail {
   background: #082c4e;
   box-shadow: inset 1px 0 0 #d6ecff;
 }
 
-html[data-theme="terminal"] body,
-html[data-theme="terminal"] .app-frame {
+html[data-theme="terminal"][data-scheme="terminal"] body,
+html[data-theme="terminal"][data-scheme="terminal"] .app-frame {
   color-scheme: dark;
   background-color: #031406;
   color: #7cff6b;
@@ -1089,17 +1111,20 @@ html[data-theme="terminal"] .app-frame {
   --color-primary-fg: #031406;
   --color-border: #1f6b32;
   --color-rail: #05210c;
-  background-image:
-    radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.22) 100%),
-    repeating-linear-gradient(to bottom, rgba(124, 255, 107, 0.045) 0 1px, transparent 1px 3px);
+  background-image: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.22) 100%);
   text-shadow: 0 0 6px rgba(124, 255, 107, 0.35);
+}
+
+html[data-theme="terminal"] [data-timeline-scroll] {
+  background-image: repeating-linear-gradient(to bottom, rgba(124, 255, 107, 0.045) 0 1px, transparent 1px 3px);
+  background-attachment: local;
 }
 
 html[data-theme="terminal"] :is(.rounded-full, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .field, .modal-panel, .info-panel) {
   border-radius: 0;
 }
 
-html[data-theme="terminal"] #tl-header {
+html[data-theme="terminal"][data-scheme="terminal"] #tl-header {
   margin-inline: 0.5rem;
   background: #031406;
   color: #7cff6b;
@@ -1107,11 +1132,11 @@ html[data-theme="terminal"] #tl-header {
   box-shadow: inset 0 0 0 3px #031406, inset 0 0 0 4px #1f6b32, 0 0 12px rgba(124, 255, 107, 0.25);
 }
 
-html[data-theme="terminal"] #tl-header :is(button, span, .text-muted, .text-muted\/50, .text-primary) {
+html[data-theme="terminal"][data-scheme="terminal"] #tl-header :is(button, span, .text-muted, .text-muted\/50, .text-primary) {
   color: #7cff6b;
 }
 
-html[data-theme="terminal"] :is(div.lift[data-kind], .modal-panel, .info-panel, #tl-composer, .field, button.lift) {
+html[data-theme="terminal"][data-scheme="terminal"] :is(div.lift[data-kind], .modal-panel, .info-panel, #tl-composer, .field, button.lift) {
   border: 1px solid #1f6b32;
   border-radius: 0;
   background: #031406;
@@ -1119,17 +1144,17 @@ html[data-theme="terminal"] :is(div.lift[data-kind], .modal-panel, .info-panel, 
   box-shadow: 0 0 0 1px #7cff6b;
 }
 
-html[data-theme="terminal"] #tl-composer textarea {
+html[data-theme="terminal"][data-scheme="terminal"] #tl-composer textarea {
   caret-color: #b6ff9a;
   caret-shape: block;
 }
 
-html[data-theme="terminal"] .scope-rail {
+html[data-theme="terminal"][data-scheme="terminal"] .scope-rail {
   background: #031406;
   box-shadow: inset 1px 0 0 #7cff6b, inset -1px 0 0 #7cff6b;
 }
 
-html[data-theme="terminal"] [data-now] .rule {
+html[data-theme="terminal"][data-scheme="terminal"] [data-now] .rule {
   height: 1px;
   background: #7cff6b;
   box-shadow: 0 0 8px #7cff6b;
@@ -1320,7 +1345,7 @@ html[data-theme="turbo"] :is([data-mark="year"], [data-mark="month"]) {
 }
 
 html[data-theme="turbo"] div.lift[data-kind] {
-  margin: 0.35rem 0.15rem 1.15rem;
+  margin: 0.9rem 0.9em 1.05em 0.45rem;
   border: 5px double var(--chrome-line);
   border-radius: 0;
   background: var(--chrome-face);
@@ -1606,39 +1631,68 @@ html[data-theme="broadsheet"] .scope-rail {
 
 html[data-theme="deco"] .app-frame {
   background-color: var(--color-bg);
+  background-image: none;
+}
+
+html[data-theme="deco"] [data-timeline-scroll] {
   background-image: repeating-linear-gradient(45deg, transparent 0 24px, color-mix(in srgb, #9a7433 8%, transparent) 24px 25px);
+  background-attachment: local;
 }
 
 html[data-theme="brutal"] .app-frame {
   background-color: var(--color-bg);
+  background-image: none;
+}
+
+html[data-theme="brutal"] [data-timeline-scroll] {
   background-image: repeating-linear-gradient(-45deg, transparent 0 22px, color-mix(in srgb, var(--color-fg) 6%, transparent) 22px 24px);
+  background-attachment: local;
 }
 
 html[data-theme="admiralty"] .app-frame {
   background-color: var(--color-bg);
+  background-image: none;
+}
+
+html[data-theme="admiralty"] [data-timeline-scroll] {
   background-image:
     linear-gradient(color-mix(in srgb, #16324f 14%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, #16324f 14%, transparent) 1px, transparent 1px),
     linear-gradient(color-mix(in srgb, #16324f 7%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, #16324f 7%, transparent) 1px, transparent 1px);
   background-size: 100px 100px, 100px 100px, 28px 28px, 28px 28px;
+  background-attachment: local;
 }
 
 html[data-theme="chapel"] .app-frame {
   background-color: var(--color-bg);
-  background-image:
-    radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, #000 25%, transparent) 100%),
-    repeating-linear-gradient(45deg, transparent 0 28px, color-mix(in srgb, #c6a15b 8%, transparent) 28px 29px);
+  background-image: radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, #000 25%, transparent) 100%);
+}
+
+html[data-theme="chapel"] [data-timeline-scroll] {
+  background-image: repeating-linear-gradient(45deg, transparent 0 28px, color-mix(in srgb, #c6a15b 8%, transparent) 28px 29px);
+  background-attachment: local;
 }
 
 html[data-theme="irix"] .app-frame {
   background-color: var(--m-desk);
+  background-image: none;
+}
+
+html[data-theme="irix"] [data-timeline-scroll] {
   background-image: linear-gradient(180deg, color-mix(in srgb, #fff 24%, var(--m-desk)), var(--m-desk) 40%, color-mix(in srgb, #000 30%, var(--m-desk)));
+  background-attachment: local;
 }
 
 html[data-theme="broadsheet"] .app-frame {
   background-color: var(--color-bg);
+  background-image: none;
+}
+
+html[data-theme="broadsheet"] [data-timeline-scroll] {
+  background-color: var(--color-bg);
   background-image: repeating-linear-gradient(to bottom, transparent 0 23px, color-mix(in srgb, #1a1a1a 4%, transparent) 23px 24px);
+  background-attachment: local;
 }
 
 .rule {
@@ -1735,6 +1789,74 @@ html[data-native="android"] .composer {
 
 .nav-float-left {
   left: calc(0.75rem + env(safe-area-inset-left, 0px));
+}
+
+[data-card-wrap="right"] [data-card] {
+  margin-right: calc(0.75rem + 3rem * var(--card-beside, 0));
+}
+
+[data-card-wrap="left"] [data-card] {
+  margin-left: calc(0.75rem + 3rem * var(--card-beside, 0));
+}
+
+.card-bow {
+  float: right;
+  width: 0;
+  height: 0;
+  shape-margin: 0.4rem;
+  pointer-events: none;
+}
+
+[data-card-wrap="left"] .card-bow {
+  float: left;
+}
+
+.card-step-shadow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.card-step-shadow path {
+  fill: var(--chrome-shadow, rgba(0, 0, 0, 0.45));
+  stroke: none;
+}
+
+.card-step-line {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.card-step-line path {
+  fill: none;
+  stroke-linejoin: miter;
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-card-wrap="right"] .card-kind {
+  right: calc(0.5rem + var(--step-foot, 0px));
+}
+
+[data-card-wrap="right"] .card-foot {
+  padding-right: calc(3.5rem + var(--step-foot, 0px));
+}
+
+[data-card-wrap="right"] .card-foot-full {
+  padding-right: calc(5rem + var(--step-foot, 0px));
+}
+
+[data-card-wrap="left"] .card-foot {
+  padding-left: var(--step-foot, 0px);
 }
 
 .scope-rail {

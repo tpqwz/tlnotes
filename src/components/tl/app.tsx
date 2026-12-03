@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode, type Ref } from "react";
 import { Eye, EyeOff, Filter, Home, ListTodo, Paperclip, Search, Settings, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { TIMELINE_TYPES, cleanMediaFacts, collectTags, isPageType, linkFromText, noteMatches, parseImport, quotationFromText, typeLabel, type Filters, type MediaFacts, type Note } from "@/lib/tl/model";
@@ -28,6 +28,7 @@ import {
   type Persisted,
   type Scheme,
   type Theme,
+  NATIVE_SCHEME,
   type TypeSize,
 } from "@/lib/tl/storage";
 import { rememberJournal, startSync, syncDoorMode } from "@/lib/tl/sync";
@@ -100,6 +101,7 @@ export function TimelineApp() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<HTMLInputElement>(null);
@@ -1275,8 +1277,392 @@ export function TimelineApp() {
     input.style.height = "auto";
   }
 
+  useEffect(() => {
+    const root = scrollRef.current;
+    const nav = navRef.current;
+    const active =
+      data?.settings.cardWrap === true &&
+      data.settings.toolbar === "float" &&
+      data.settings.scopeCollapsed &&
+      view === "timeline" &&
+      !taskMode;
+    if (!root) return;
+    const cards = () => root.querySelectorAll<HTMLElement>("[data-card]");
+    const periodRules = () => root.querySelectorAll<HTMLElement>("[data-period-end] .rule, [data-note-id] .rule");
+    const clearRule = (rule: HTMLElement) => {
+      rule.style.left = "";
+      rule.style.right = "";
+      const parent = rule.parentElement;
+      if (!parent) return;
+      parent.style.paddingLeft = "";
+      parent.style.paddingRight = "";
+    };
+    const offsetShadow = (raw: string) => {
+      if (!raw || raw === "none") return null;
+      let best: { x: number; y: number; color: string } | null = null;
+      for (const layer of raw.split(/,(?![^(]*\))/)) {
+        const color = layer.match(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/)?.[0] ?? "currentColor";
+        const nums = layer
+          .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
+          .trim()
+          .split(/\s+/)
+          .map((part) => parseFloat(part))
+          .filter((part) => !Number.isNaN(part));
+        const x = nums[0] ?? 0;
+        const y = nums[1] ?? 0;
+        const blur = nums[2] ?? 0;
+        if (blur < 0.5 && (x > 0.5 || y > 0.5) && (!best || x + y > best.x + best.y)) best = { x, y, color };
+      }
+      return best;
+    };
+    const rest = (card: HTMLElement) => {
+      card.style.removeProperty("--card-beside");
+      const face = card.querySelector<HTMLElement>("[data-kind]");
+      if (face) {
+        face.style.removeProperty("clip-path");
+        face.style.removeProperty("--step-foot");
+        face.style.removeProperty("filter");
+        face.style.removeProperty("box-shadow");
+        face.style.removeProperty("z-index");
+        delete face.dataset.castX;
+        delete face.dataset.castY;
+        delete face.dataset.castColor;
+      }
+      card.querySelectorAll(".card-step-line path").forEach((path) => path.setAttribute("d", ""));
+      const shade = card.querySelector<SVGPathElement>(".card-step-shadow path");
+      if (shade) shade.setAttribute("d", "");
+      const host = card.querySelector<HTMLElement>("article");
+      if (host) {
+        host.style.height = "";
+        delete host.dataset.stepH;
+      }
+      const prose = card.querySelector<HTMLElement>("[data-prose]");
+      if (prose) {
+        prose.style.maxHeight = "";
+        prose.style.overflow = "";
+        delete prose.dataset.stepH;
+      }
+      const foot = card.querySelector<HTMLElement>(".card-foot");
+      if (foot) {
+        foot.style.maxHeight = "";
+        foot.style.overflow = "";
+        delete foot.dataset.stepH;
+      }
+      const bow = card.querySelector<HTMLElement>(".card-bow");
+      if (!bow) return;
+      bow.style.width = "0px";
+      bow.style.height = "0px";
+      bow.style.marginTop = "0px";
+      bow.style.shapeOutside = "";
+    };
+    if (!active || !nav) {
+      for (const card of cards()) rest(card);
+      for (const rule of periodRules()) clearRule(rule);
+      return;
+    }
+    const near = new Set<HTMLElement>();
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      const navBox = nav.getBoundingClientRect();
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const gap = 0.75 * rem;
+      const lead = 1.75 * rem;
+      const side = root.getAttribute("data-card-wrap") === "left" ? "left" : "right";
+      const zoneTop = navBox.top - lead;
+      const zoneBot = navBox.bottom + lead;
+      for (const card of near) {
+        const face = card.querySelector<HTMLElement>("[data-kind]");
+        if (!face) continue;
+        const box = face.getBoundingClientRect();
+        if (!face.dataset.castX) {
+          const found = offsetShadow(getComputedStyle(face).boxShadow);
+          face.dataset.castX = String(found?.x ?? 0);
+          face.dataset.castY = String(found?.y ?? 0);
+          if (found) face.dataset.castColor = found.color;
+        }
+        const castX = Number(face.dataset.castX) || 0;
+        const castY = Number(face.dataset.castY) || 0;
+        const cast = castX > 0.5 || castY > 0.5 ? { x: castX, y: castY, color: face.dataset.castColor || "currentColor" } : null;
+        const overlapTop = Math.max(box.top, zoneTop);
+        const overlapBot = Math.min(box.bottom, zoneBot);
+        const overlap = overlapBot - overlapTop;
+        let depth = side === "right" ? box.right - (navBox.left - gap) : navBox.right + gap - box.left;
+        if (side === "right" && cast) depth += cast.x;
+        depth = Math.min(depth, box.width - 8);
+        if (overlap <= 0.5 || depth <= 0.5 || box.height < 1 || box.width < 1) {
+          rest(card);
+          continue;
+        }
+        const host = face.closest("article");
+        if (host && !host.dataset.stepH) {
+          const resting = host.offsetHeight;
+          if (resting > 0) {
+            host.dataset.stepH = String(resting);
+            host.style.height = `${resting}px`;
+          }
+        }
+        const y0 = Math.max(0, overlapTop - box.top);
+        const y1 = Math.min(box.height, overlapBot - box.top);
+        const metrics = getComputedStyle(face);
+        const slack = 12;
+        const padT = (parseFloat(metrics.marginTop) || 0) + slack;
+        const padB = (parseFloat(metrics.marginBottom) || 0) + slack;
+        const padL = (parseFloat(metrics.marginLeft) || 0) + slack;
+        const padR = (parseFloat(metrics.marginRight) || 0) + slack;
+        const width = box.width;
+        const height = box.height;
+        const px = (x: number, y: number) => `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+        const inner = side === "right" ? width - depth : depth;
+        const far = side === "right" ? width + padR : -padL;
+        const near = side === "right" ? -padL : width + padR;
+        const pts: string[] = [px(near, -padT)];
+        if (y0 <= 0.5) pts.push(px(inner, -padT));
+        else {
+          pts.push(px(far, -padT));
+          pts.push(px(far, y0));
+          pts.push(px(inner, y0));
+        }
+        if (y1 >= height - 0.5) pts.push(px(inner, height + padB));
+        else {
+          pts.push(px(inner, y1));
+          pts.push(px(far, y1));
+          pts.push(px(far, height + padB));
+        }
+        pts.push(px(near, height + padB));
+        face.style.clipPath = `polygon(${pts.join(",")})`;
+        if (cast) {
+          const plain = getComputedStyle(face)
+            .boxShadow.split(/,(?![^(]*\))/)
+            .filter((layer) => {
+              const nums = layer
+                .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
+                .trim()
+                .split(/\s+/)
+                .map((part) => parseFloat(part))
+                .filter((part) => !Number.isNaN(part));
+              const blur = nums[2] ?? 0;
+              return blur >= 0.5 || !((nums[0] ?? 0) > 0.5 || (nums[1] ?? 0) > 0.5);
+            });
+          face.style.boxShadow = plain.join(", ") || "none";
+          face.style.filter = "";
+          face.style.zIndex = "1";
+        }
+        const shade = host?.querySelector<SVGPathElement>(".card-step-shadow path");
+        if (shade && host && cast) {
+          const hostBox = host.getBoundingClientRect();
+          const ox = box.left - hostBox.left + cast.x;
+          const oy = box.top - hostBox.top + cast.y;
+          const at = (x: number, y: number) => `${(ox + x).toFixed(1)} ${(oy + y).toFixed(1)}`;
+          const edge: string[] = [];
+          if (side === "right") {
+            edge.push(`M ${at(0, 0)}`);
+            if (y0 <= 0.5) edge.push(`L ${at(inner, 0)}`);
+            else edge.push(`L ${at(width, 0)}`, `L ${at(width, y0)}`, `L ${at(inner, y0)}`);
+            if (y1 >= height - 0.5) edge.push(`L ${at(inner, height)}`);
+            else edge.push(`L ${at(inner, y1)}`, `L ${at(width, y1)}`, `L ${at(width, height)}`);
+            edge.push(`L ${at(0, height)}`, "Z");
+          } else {
+            edge.push(`M ${at(width, 0)}`);
+            if (y0 <= 0.5) edge.push(`L ${at(inner, 0)}`);
+            else edge.push(`L ${at(0, 0)}`, `L ${at(0, y0)}`, `L ${at(inner, y0)}`);
+            if (y1 >= height - 0.5) edge.push(`L ${at(inner, height)}`);
+            else edge.push(`L ${at(inner, y1)}`, `L ${at(0, y1)}`, `L ${at(0, height)}`);
+            edge.push(`L ${at(width, height)}`, "Z");
+          }
+          shade.setAttribute("fill", cast.color);
+          shade.setAttribute("d", edge.join(" "));
+        } else if (shade) shade.setAttribute("d", "");
+        const ringPath = host?.querySelector<SVGPathElement>(".card-step-line [data-step='ring']");
+        const outerPath = host?.querySelector<SVGPathElement>(".card-step-line [data-step='outer']");
+        const innerPath = host?.querySelector<SVGPathElement>(".card-step-line [data-step='inner']");
+        if (outerPath && host) {
+          const hostBox = host.getBoundingClientRect();
+          const ox = box.left - hostBox.left;
+          const oy = box.top - hostBox.top;
+          const border = parseFloat(metrics.borderTopWidth) || 1;
+          const color = metrics.borderTopStyle === "none" ? "" : metrics.borderTopColor;
+          const local: { x: number; y: number }[] = [];
+          if (side === "right") {
+            if (y0 > 0.5) local.push({ x: width, y: y0 }, { x: inner, y: y0 });
+            else local.push({ x: inner, y: 0 });
+            if (y1 < height - 0.5) local.push({ x: inner, y: y1 }, { x: width, y: y1 });
+            else local.push({ x: inner, y: height });
+          } else if (y0 > 0.5) local.push({ x: 0, y: y0 }, { x: inner, y: y0 });
+          else local.push({ x: inner, y: 0 });
+          if (side === "left") {
+            if (y1 < height - 0.5) local.push({ x: inner, y: y1 }, { x: 0, y: y1 });
+            else local.push({ x: inner, y: height });
+          }
+          const shift = (points: { x: number; y: number }[], distance: number) => {
+            const normals: { x: number; y: number }[] = [];
+            for (let i = 0; i < points.length - 1; i++) {
+              const a = points[i];
+              const b = points[i + 1];
+              const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+              normals.push({ x: -(b.y - a.y) / len, y: (b.x - a.x) / len });
+            }
+            return points.map((point, index) => {
+              const before = normals[Math.max(0, index - 1)];
+              const after = normals[Math.min(normals.length - 1, index)];
+              const end = index === 0 || index === points.length - 1;
+              const nx = end ? (index === 0 ? after.x : before.x) : before.x + after.x;
+              const ny = end ? (index === 0 ? after.y : before.y) : before.y + after.y;
+              return { x: point.x + nx * distance, y: point.y + ny * distance };
+            });
+          };
+          const draw = (path: SVGPathElement | null | undefined, points: { x: number; y: number }[]) => {
+            if (!path) return;
+            path.setAttribute(
+              "d",
+              points.map((point, index) => `${index ? "L" : "M"} ${(ox + point.x).toFixed(1)} ${(oy + point.y).toFixed(1)}`).join(" "),
+            );
+          };
+          if (local.length > 1 && metrics.borderTopStyle === "double") {
+            const stripe = Math.max(1, Math.round(border / 3));
+            draw(outerPath, shift(local, stripe / 2));
+            draw(innerPath, shift(local, border - stripe / 2));
+            outerPath.style.stroke = color || "var(--color-border)";
+            outerPath.style.strokeWidth = `${stripe}px`;
+            if (innerPath) {
+              innerPath.style.stroke = color || "var(--color-border)";
+              innerPath.style.strokeWidth = `${stripe}px`;
+            }
+            let ring = 0;
+            let ringColor = "";
+            for (const layer of metrics.boxShadow.split(/,(?![^(]*\))/)) {
+              if (/\binset\b/.test(layer)) continue;
+              const ink = layer.match(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/)?.[0] ?? "";
+              const nums = layer
+                .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
+                .trim()
+                .split(/\s+/)
+                .map((part) => parseFloat(part))
+                .filter((part) => !Number.isNaN(part));
+              if (Math.abs(nums[0] ?? 0) < 0.5 && Math.abs(nums[1] ?? 0) < 0.5 && (nums[2] ?? 0) < 0.5 && (nums[3] ?? 0) > 0.5) {
+                ring = nums[3];
+                ringColor = ink;
+              }
+            }
+            if (ringPath && ring > 0) {
+              draw(ringPath, shift(local, -ring / 2));
+              ringPath.style.stroke = ringColor;
+              ringPath.style.strokeWidth = `${ring}px`;
+            } else ringPath?.setAttribute("d", "");
+          } else {
+            draw(outerPath, local);
+            outerPath.style.stroke = color || "var(--color-border)";
+            outerPath.style.strokeWidth = `${Math.max(border, 1)}px`;
+            innerPath?.setAttribute("d", "");
+            ringPath?.setAttribute("d", "");
+          }
+        }
+        const footBand = 2.75 * rem;
+        const foot = face.querySelector<HTMLElement>(".card-foot");
+        if (foot && !foot.dataset.stepH) {
+          const restingFoot = foot.offsetHeight;
+          if (restingFoot > 0) {
+            foot.dataset.stepH = String(restingFoot);
+            foot.style.maxHeight = `${restingFoot}px`;
+            foot.style.overflow = "hidden";
+          }
+        }
+        face.style.setProperty("--step-foot", y1 > height - footBand && y0 < height ? `${depth.toFixed(1)}px` : "0px");
+        const prose = face.querySelector<HTMLElement>("[data-prose]");
+        const bow = prose?.querySelector<HTMLElement>(".card-bow");
+        if (!prose || !bow) continue;
+        if (!prose.dataset.stepH) {
+          const restingProse = prose.offsetHeight;
+          if (restingProse > 0) {
+            prose.dataset.stepH = String(restingProse);
+            prose.style.maxHeight = `${restingProse}px`;
+            prose.style.overflow = "hidden";
+          }
+        }
+        const proseBox = prose.getBoundingClientRect();
+        if (proseBox.height < 1) continue;
+        const top = Math.max(0, overlapTop - proseBox.top);
+        const bot = Math.min(proseBox.height, overlapBot - proseBox.top);
+        const band = bot - top;
+        if (band < 1) {
+          bow.style.width = "0px";
+          bow.style.height = "0px";
+          bow.style.marginTop = "0px";
+          bow.style.shapeOutside = "";
+          continue;
+        }
+        bow.style.width = `${depth.toFixed(1)}px`;
+        bow.style.height = `${band.toFixed(1)}px`;
+        bow.style.marginTop = `${top.toFixed(1)}px`;
+        bow.style.shapeOutside = "inset(0px)";
+      }
+      for (const rule of periodRules()) {
+        const parent = rule.parentElement;
+        if (!parent) continue;
+        const parentBox = parent.getBoundingClientRect();
+        const ruleBox = rule.getBoundingClientRect();
+        const beside = Math.min(ruleBox.bottom, zoneBot) - Math.max(ruleBox.top, zoneTop);
+        const inset = side === "right" ? parentBox.right - (navBox.left - gap) : navBox.right + gap - parentBox.left;
+        if (beside <= 0 || inset <= 0.5) {
+          clearRule(rule);
+          continue;
+        }
+        const pull = `${Math.min(inset, parentBox.width - 8).toFixed(1)}px`;
+        if (side === "right") {
+          rule.style.right = pull;
+          rule.style.left = "";
+          parent.style.paddingRight = pull;
+          parent.style.paddingLeft = "";
+        } else {
+          rule.style.left = pull;
+          rule.style.right = "";
+          parent.style.paddingLeft = pull;
+          parent.style.paddingRight = "";
+        }
+      }
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(paint);
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const card = entry.target as HTMLElement;
+          if (entry.isIntersecting) near.add(card);
+          else {
+            near.delete(card);
+            rest(card);
+          }
+        }
+        schedule();
+      },
+      { root, rootMargin: "120px 0px", threshold: 0 },
+    );
+    for (const card of cards()) observer.observe(card);
+    const added = new MutationObserver(() => {
+      for (const card of cards()) if (!near.has(card)) observer.observe(card);
+    });
+    added.observe(root, { childList: true, subtree: true });
+    root.addEventListener("scroll", schedule, { passive: true });
+    const resize = new ResizeObserver(schedule);
+    resize.observe(root);
+    resize.observe(nav);
+    schedule();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      added.disconnect();
+      resize.disconnect();
+      root.removeEventListener("scroll", schedule);
+      for (const card of cards()) rest(card);
+      for (const rule of periodRules()) clearRule(rule);
+    };
+  }, [data?.settings.cardWrap, data?.settings.toolbar, data?.settings.scopeCollapsed, view, taskMode]);
+
   const nav = data && !locked && (
     <Nav
+      ref={navRef}
       float={data.settings.toolbar === "float"}
       view={view}
       taskMode={taskMode && view === "timeline"}
@@ -1455,11 +1841,19 @@ export function TimelineApp() {
             data?.settings.toolbar === "strip" && "pb-12",
             data?.settings.toolbar === "float" &&
               data.settings.scopeCollapsed &&
+              !data.settings.cardWrap &&
               view === "timeline" &&
               !taskMode &&
               (data.settings.rightHanded ? "pr-16" : "pl-16"),
           )}
           data-timeline-scroll
+          data-card-wrap={
+            data?.settings.cardWrap && data.settings.toolbar === "float" && data.settings.scopeCollapsed && view === "timeline" && !taskMode
+              ? data.settings.rightHanded
+                ? "right"
+                : "left"
+              : undefined
+          }
           onScroll={(event) => {
             if (viewRef.current !== "timeline" || taskModeRef.current) return;
             const root = event.currentTarget;
@@ -1508,6 +1902,12 @@ export function TimelineApp() {
                   const current = dataRef.current;
                   if (!current) return;
                   commit({ ...current, settings: { ...current.settings, windowList } });
+                }}
+                cardWrap={data.settings.cardWrap}
+                onCardWrap={(cardWrap) => {
+                  const current = dataRef.current;
+                  if (!current) return;
+                  commit({ ...current, settings: { ...current.settings, cardWrap } });
                 }}
                 pagePackage={data.settings.pagePackage}
                 onPagePackage={(pagePackage) => {
@@ -1590,7 +1990,7 @@ export function TimelineApp() {
                 onTheme={(theme: Theme) => {
                   const current = dataRef.current;
                   if (!current) return;
-                  const scheme = theme === "offside" ? "offside" : current.settings.scheme;
+                  const scheme = theme === current.settings.theme ? current.settings.scheme : NATIVE_SCHEME[theme];
                   commit({ ...current, settings: { ...current.settings, theme, scheme } });
                 }}
                 onScheme={(scheme: Scheme) => {
@@ -2040,6 +2440,7 @@ function placeFromSpots(spots: Spot[], scrollTop: number) {
 }
 
 function Nav({
+  ref,
   float,
   view,
   taskMode,
@@ -2054,6 +2455,7 @@ function Nav({
   onScope,
   onSettings,
 }: {
+  ref?: Ref<HTMLElement>;
   float: boolean;
   view: View;
   taskMode: boolean;
@@ -2070,6 +2472,7 @@ function Nav({
 }) {
   return (
     <nav
+      ref={ref}
       className={cn(
         "pointer-events-auto gap-1.5 bg-transparent",
         float ? cn("absolute bottom-3 z-20 flex flex-col", rightHanded ? "nav-float-right" : "nav-float-left") : "flex",

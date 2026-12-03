@@ -53,6 +53,8 @@ export function SettingsView({
   onEnterSends,
   windowList,
   onWindowList,
+  cardWrap,
+  onCardWrap,
   pagePackage,
   onPagePackage,
   onPhoneCalendar,
@@ -108,6 +110,8 @@ export function SettingsView({
   onEnterSends: (enterSends: boolean) => void;
   windowList: boolean;
   onWindowList: (windowList: boolean) => void;
+  cardWrap: boolean;
+  onCardWrap: (cardWrap: boolean) => void;
   pagePackage: boolean;
   onPagePackage: (pagePackage: boolean) => void;
   onPhoneCalendar: () => void;
@@ -363,7 +367,7 @@ export function SettingsView({
       <Section
         id="settings-theme"
         title="Theme"
-        about="The theme is the frame. A few themes also keep their own paper and ink, so a scheme cannot make them unreadable."
+        about="The theme is the frame. Choosing one also lays down its own paper and ink. The scheme can be changed after that."
       >
         <div className="flex flex-wrap gap-2">
           {THEMES.map((item) => {
@@ -393,7 +397,7 @@ export function SettingsView({
       <Section
         id="settings-scheme"
         title="Colour scheme"
-        about="The colour scheme is the ink and the paper. On Journal, Plaque, Offside, and the rest it pairs freely. Dungeon, Tavern, Pocket, Terminal, and Blueprint keep their own."
+        about="The colour scheme is the ink and the paper. It pairs with any theme. Choosing a theme sets the matching scheme, and this choice overrides that."
       >
         <div className="flex flex-wrap gap-2">
           {SCHEMES.map((item) => {
@@ -610,6 +614,30 @@ export function SettingsView({
             {t("Strip")}
           </button>
         </div>
+        <p className="mt-3 text-sm text-muted">{t("Card wrap")}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={!cardWrap}
+            className={!cardWrap ? `${btnPrimary} justify-center px-2` : `${btnSurface} justify-center px-2`}
+            onClick={() => {
+              if (cardWrap) onCardWrap(false);
+            }}
+          >
+            {t("Off")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={cardWrap}
+            className={cardWrap ? `${btnPrimary} justify-center px-2` : `${btnSurface} justify-center px-2`}
+            onClick={() => {
+              if (!cardWrap) onCardWrap(true);
+            }}
+          >
+            {t("On")}
+          </button>
+        </div>
+        <p className="mt-2 text-sm text-pretty text-muted">{t("When the bar floats and the scope is hidden, a card steps around the bar before the two meet, and they do not touch. The step is square. The card is a rectangle again once it is clear, or fully beside the bar. Off keeps the whole list clear of the bar.")}</p>
         <p className="mt-3 text-sm text-muted">{t("Composer")}</p>
         <div className="flex flex-wrap gap-2">
           <button

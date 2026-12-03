@@ -208,6 +208,8 @@ export type Settings = {
   picturesSite: boolean;
   /** Build only the cards near the view. Off keeps every card in the page. */
   windowList: boolean;
+  /** When the bar floats and the scope is hidden, a card beside the bar steps in. */
+  cardWrap: boolean;
   /** Named lives laid from Settings. The periods themselves stay in the notes. */
   ageSets: AgeSet[];
 };
@@ -241,6 +243,7 @@ export const defaultSettings = (): Settings => ({
   picturesBrowser: false,
   picturesSite: false,
   windowList: false,
+  cardWrap: false,
   ageSets: [],
 });
 
@@ -344,6 +347,7 @@ export function normalizeSettings(settings: Partial<Settings> | null | undefined
     picturesBrowser: settings?.picturesBrowser === true || (settings?.picturesBrowser == null && (settings as { pictures?: boolean } | null | undefined)?.pictures === true),
     picturesSite: settings?.picturesSite === true || (settings?.picturesSite == null && (settings as { pictures?: boolean } | null | undefined)?.pictures === true),
     windowList: settings?.windowList === true,
+    cardWrap: settings?.cardWrap === true,
     ageSets: cleanAgeSets(settings?.ageSets),
   };
 }
@@ -378,6 +382,7 @@ export function chooseSettings(stored: Partial<Settings> | null | undefined, loc
     picturesBrowser: saved.picturesBrowser === base.picturesBrowser ? mirror.picturesBrowser : saved.picturesBrowser,
     picturesSite: saved.picturesSite === base.picturesSite ? mirror.picturesSite : saved.picturesSite,
     windowList: saved.windowList === base.windowList ? mirror.windowList : saved.windowList,
+    cardWrap: saved.cardWrap === base.cardWrap ? mirror.cardWrap : saved.cardWrap,
     ageSets: JSON.stringify(saved.ageSets) === JSON.stringify(base.ageSets) ? mirror.ageSets : saved.ageSets,
   };
 }

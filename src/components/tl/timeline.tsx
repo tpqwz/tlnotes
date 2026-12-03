@@ -469,7 +469,7 @@ export function Timeline({
                 />
               </WindowedNote>
             ) : (
-              <div key={row.key} className={cn("mb-3", rightHanded ? "mr-3" : "ml-3")}>
+              <div key={row.key} data-card="" className={cn("mb-3", rightHanded ? "mr-3" : "ml-3")}>
                 <NoteCard
                   note={row.note}
                   query={query}
@@ -589,6 +589,7 @@ function WindowedNote({
       ref={ref}
       data-note-id={noteId}
       data-pick-id={noteId}
+      data-card=""
       className={cn("mb-3", rightHanded ? "mr-3" : "ml-3", flash && "note-flash")}
       style={open ? undefined : { height }}
     >

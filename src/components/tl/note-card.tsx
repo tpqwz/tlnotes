@@ -204,6 +204,9 @@ function NoteCardView({
       className="tl-card relative overflow-hidden rounded-xl"
       onContextMenu={(event) => event.preventDefault()}
     >
+      <svg className="card-step-shadow" aria-hidden="true">
+        <path />
+      </svg>
       <div className={cn("absolute inset-y-0 right-0 w-28", revealed ? "flex" : "hidden")}>
         <button
           type="button"
@@ -380,12 +383,14 @@ function NoteCardView({
               </button>
             )}
             <div
+              data-prose=""
               className={cn(
                 "min-w-0 text-pretty text-base leading-relaxed text-fg [overflow-wrap:anywhere]",
                 note.type !== "update" && "whitespace-pre-wrap",
                 note.done && "text-muted line-through",
               )}
             >
+              <span className="card-bow" aria-hidden="true" />
               {note.type === "quotation" ? (
                 <QuotationBody note={note} query={query} />
               ) : note.type === "update" ? (
@@ -552,12 +557,17 @@ function NoteCardView({
         </div>
         )}
         {!plain && (
-          <span className="pointer-events-none absolute right-2 bottom-3 text-xs font-semibold tracking-wide text-muted uppercase">
+          <span className="card-kind pointer-events-none absolute right-2 bottom-3 text-xs font-semibold tracking-wide text-muted uppercase">
             {typeLabel(note.type)}
           </span>
         )}
         {selected && <span className="pick-ring" aria-hidden="true" />}
       </div>
+      <svg className="card-step-line" aria-hidden="true">
+        <path data-step="ring" />
+        <path data-step="outer" />
+        <path data-step="inner" />
+      </svg>
     </article>
     {linkMenu &&
       createPortal(
