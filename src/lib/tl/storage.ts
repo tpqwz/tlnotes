@@ -3,7 +3,8 @@ import type { SearchModel } from "@/lib/tl/embed";
 import { canonicalNotes, journalFingerprint, journalWriteIsSafe, mergeNotes } from "@/lib/tl/journal";
 import { journalMatches, readJournal, writeJournal, writeRecords, writeSettings, writeVault, type JournalRecord } from "@/lib/tl/idb";
 import { isVaultOn, noteVault, openSealed, restoreSession, sealAll, sessionKey } from "@/lib/tl/vault";
-import { applyLanguage, cleanLanguageSetting } from "@/lib/tl/language";
+import { applyLanguage, cleanLanguageSetting, currentLanguage } from "@/lib/tl/language";
+import { loadLanguage } from "@/lib/tl/i18n";
 import { rememberJournal } from "@/lib/tl/sync";
 import { NativeSync, keepsPictureBytes, nativeAndroid, nativeApp, notePictures } from "@/lib/tl/native-sync";
 import { cleanAgeSets, type AgeSet } from "@/lib/tl/ages";
@@ -299,10 +300,9 @@ export const NATIVE_SCHEME: Record<Theme, Scheme> = {
 
 export function applyType(settings: Pick<Settings, "face" | "typeSize"> & Partial<Pick<Settings, "language" | "theme" | "scheme" | "rule" | "linkPreviews" | "picturesBrowser" | "picturesSite">>) {
   notePictures(settings.picturesBrowser === true, settings.picturesSite === true);
-  if (typeof document === "undefined") {
-    applyLanguage(settings.language);
-    return;
-  }
+  applyLanguage(settings.language);
+  void loadLanguage(currentLanguage());
+  if (typeof document === "undefined") return;
   const look = resolveLook(settings.theme, settings.scheme);
   const rule = settings.rule === 1 || settings.rule === 2 || settings.rule === 3 ? settings.rule : 2;
   document.documentElement.dataset.face = settings.face;
@@ -312,7 +312,6 @@ export function applyType(settings: Pick<Settings, "face" | "typeSize"> & Partia
   document.documentElement.style.setProperty("--rule", `${rule}px`);
   document.documentElement.dataset.previews = settings.linkPreviews === false ? "off" : "on";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[look.scheme]);
-  applyLanguage(settings.language);
 }
 
 /** Runs before paint so a saved face does not flash, and so Android Back has a history entry to consume. */

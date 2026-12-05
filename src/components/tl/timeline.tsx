@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   buildRows,
   getEndDate,
@@ -65,6 +65,7 @@ export function Timeline({
   const swept = useRef(false);
   const pickedNow = useRef(picked);
   pickedNow.current = picked;
+  const pickedSet = useMemo(() => new Set(picked ?? []), [picked]);
   const [layout, setLayout] = useState<{ spans: Span[]; nowTop: number | null }>({ spans: [], nowTop: null });
   function arm(id: string, event: ReactPointerEvent<HTMLButtonElement>) {
     if (!onHold || event.button !== 0 || picking) return;
@@ -103,7 +104,7 @@ export function Timeline({
       return;
     }
     if (picking) {
-      if (picked?.includes(id)) onHold?.(id);
+      if (pickedSet.has(id)) onHold?.(id);
       else onSweep?.(id);
       return;
     }
@@ -310,7 +311,7 @@ export function Timeline({
               onToggleDone={onToggleDone}
               onHold={onHold}
               onSweep={onSweep}
-              selected={picked?.includes(note.id)}
+              selected={pickedSet.has(note.id)}
               picking={picking}
             />
           ))
@@ -415,7 +416,7 @@ export function Timeline({
                   <button
                     type="button"
                     aria-label={`Edit the end of ${row.note.content}`}
-                    className={cn("relative flex h-6 w-full items-center", picked?.includes(row.note.id) && "note-picked")}
+                    className={cn("relative flex h-6 w-full items-center", pickedSet.has(row.note.id) && "note-picked")}
                     data-pick-id={row.note.id}
                     onPointerDown={(event) => arm(row.note.id, event)}
                     onClick={() => openNote(row.note.id)}
@@ -434,7 +435,7 @@ export function Timeline({
                     type="button"
                     title={row.note.content}
                     aria-label={`Edit period: ${label}`}
-                    className={cn("relative flex h-6 w-full items-center", picked?.includes(row.note.id) && "note-picked")}
+                    className={cn("relative flex h-6 w-full items-center", pickedSet.has(row.note.id) && "note-picked")}
                     data-pick-id={row.note.id}
                     onPointerDown={(event) => arm(row.note.id, event)}
                     onClick={() => openNote(row.note.id)}
@@ -453,6 +454,7 @@ export function Timeline({
                 noteId={row.note.id}
                 flash={flashId === row.note.id}
                 rightHanded={rightHanded}
+                measureKey={`${row.note.edited}:${row.note.content.length}:${row.note.tags.length}:${row.note.done ? 1 : 0}`}
               >
                 <NoteCard
                   note={row.note}
@@ -464,7 +466,7 @@ export function Timeline({
                   onToggleDone={onToggleDone}
                   onHold={onHold}
                   onSweep={onSweep}
-                  selected={picked?.includes(row.note.id)}
+                  selected={pickedSet.has(row.note.id)}
                   picking={picking}
                 />
               </WindowedNote>
@@ -480,7 +482,7 @@ export function Timeline({
                   onToggleDone={onToggleDone}
                   onHold={onHold}
                   onSweep={onSweep}
-                  selected={picked?.includes(row.note.id)}
+                  selected={pickedSet.has(row.note.id)}
                   picking={picking}
                 />
               </div>
@@ -546,16 +548,44 @@ export function Timeline({
 }
 
 const keptHeight = new Map<string, number>();
+const windowWatch = {
+  observer: null as IntersectionObserver | null,
+  root: null as Element | null,
+  listeners: new Map<Element, (open: boolean) => void>(),
+};
+
+function bindWindow(root: Element) {
+  if (windowWatch.root === root && windowWatch.observer) return;
+  windowWatch.observer?.disconnect();
+  windowWatch.root = root;
+  windowWatch.observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const node = entry.target as HTMLElement;
+        if (!entry.isIntersecting && node.dataset.stepping === "1" && entry.rootBounds) {
+          const box = entry.boundingClientRect;
+          const bounds = entry.rootBounds;
+          if (box.bottom > bounds.top - 160 && box.top < bounds.bottom + 160) continue;
+        }
+        windowWatch.listeners.get(entry.target)?.(entry.isIntersecting);
+      }
+    },
+    { root, rootMargin: "1000px 0px" },
+  );
+  for (const node of windowWatch.listeners.keys()) windowWatch.observer.observe(node);
+}
 
 function WindowedNote({
   noteId,
   flash,
   rightHanded,
+  measureKey,
   children,
 }: {
   noteId: string;
   flash: boolean;
   rightHanded: boolean;
+  measureKey: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -566,12 +596,13 @@ function WindowedNote({
     const node = ref.current;
     if (!node) return;
     const root = node.closest("[data-timeline-scroll]");
-    const observer = new IntersectionObserver(
-      ([entry]) => setOpen(entry.isIntersecting),
-      { root: root instanceof Element ? root : null, rootMargin: "1000px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    if (root instanceof Element) bindWindow(root);
+    windowWatch.listeners.set(node, setOpen);
+    windowWatch.observer?.observe(node);
+    return () => {
+      windowWatch.listeners.delete(node);
+      windowWatch.observer?.unobserve(node);
+    };
   }, []);
 
   useEffect(() => {
@@ -582,7 +613,7 @@ function WindowedNote({
     if (!open || !ref.current) return;
     const next = ref.current.offsetHeight;
     if (next > 0) keptHeight.set(noteId, next);
-  });
+  }, [open, noteId, measureKey]);
 
   return (
     <div

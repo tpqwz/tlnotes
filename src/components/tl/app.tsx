@@ -4,8 +4,8 @@ import { toast, Toaster } from "sonner";
 import { TIMELINE_TYPES, cleanMediaFacts, collectTags, isPageType, linkFromText, noteMatches, parseImport, quotationFromText, typeLabel, type Filters, type MediaFacts, type Note } from "@/lib/tl/model";
 import { compressImage, compressVideo } from "@/lib/tl/media";
 import { ingestAddress } from "@/lib/tl/watch";
-import { t, tLine } from "@/lib/tl/i18n";
-import { uiNumeral } from "@/lib/tl/language";
+import { t, tLine, subscribeLanguage, languageStamp, loadLanguage } from "@/lib/tl/i18n";
+import { uiNumeral, currentLanguage } from "@/lib/tl/language";
 import { calendarNotes, notesToIcs, parseIcs } from "@/lib/tl/ics";
 import { readPhoneCalendar } from "@/lib/tl/phone-calendar";
 import { sampleNotes } from "@/lib/tl/sample";
@@ -88,6 +88,10 @@ export function TimelineApp() {
   const [syncDoor, setSyncDoor] = useState<"open" | "new" | null>(null);
   const [meaningScores, setMeaningScores] = useState<Map<string, number>>(new Map());
   const embed = useSyncExternalStore(subscribeEmbed, embedStatus, embedStatus);
+  useSyncExternalStore(subscribeLanguage, languageStamp, languageStamp);
+  useEffect(() => {
+    void loadLanguage(currentLanguage());
+  }, [data?.settings.language]);
   const [compactMark, setCompactMark] = useState(false);
   const trailRef = useRef<HTMLHeadingElement>(null);
   const viewRef = useRef<View>("timeline");
@@ -1315,8 +1319,74 @@ export function TimelineApp() {
       }
       return best;
     };
+    type FaceMeasure = {
+      look: string;
+      cast: { x: number; y: number; color: string } | null;
+      padT: number;
+      padB: number;
+      padL: number;
+      padR: number;
+      border: number;
+      borderStyle: string;
+      borderColor: string;
+      plain: string;
+      ring: number;
+      ringColor: string;
+    };
+    const measured = new WeakMap<HTMLElement, FaceMeasure>();
+    const lookNow = () => {
+      const root = document.documentElement;
+      return `${root.dataset.theme ?? ""}|${root.dataset.scheme ?? ""}|${root.dataset.size ?? ""}|${root.dataset.face ?? ""}`;
+    };
+    const shadowLayers = (raw: string) => (raw && raw !== "none" ? raw.split(/,(?![^(]*\))/) : []);
+    const layerNums = (layer: string) =>
+      layer
+        .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
+        .trim()
+        .split(/\s+/)
+        .map((part) => parseFloat(part))
+        .filter((part) => !Number.isNaN(part));
+    const measureFace = (face: HTMLElement): FaceMeasure => {
+      const look = lookNow();
+      const cached = measured.get(face);
+      if (cached && cached.look === look) return cached;
+      if (face.style.boxShadow) face.style.boxShadow = "";
+      const metrics = getComputedStyle(face);
+      const slack = 12;
+      const raw = metrics.boxShadow;
+      let ring = 0;
+      let ringColor = "";
+      const plain = shadowLayers(raw).filter((layer) => {
+        if (/\binset\b/.test(layer)) return true;
+        const nums = layerNums(layer);
+        const blur = nums[2] ?? 0;
+        const offset = (nums[0] ?? 0) > 0.5 || (nums[1] ?? 0) > 0.5;
+        if (!offset && blur < 0.5 && Math.abs(nums[0] ?? 0) < 0.5 && Math.abs(nums[1] ?? 0) < 0.5 && (nums[3] ?? 0) > 0.5) {
+          ring = nums[3];
+          ringColor = layer.match(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/)?.[0] ?? "";
+        }
+        return blur >= 0.5 || !offset;
+      });
+      const entry: FaceMeasure = {
+        look,
+        cast: offsetShadow(raw),
+        padT: (parseFloat(metrics.marginTop) || 0) + slack,
+        padB: (parseFloat(metrics.marginBottom) || 0) + slack,
+        padL: (parseFloat(metrics.marginLeft) || 0) + slack,
+        padR: (parseFloat(metrics.marginRight) || 0) + slack,
+        border: parseFloat(metrics.borderTopWidth) || 1,
+        borderStyle: metrics.borderTopStyle,
+        borderColor: metrics.borderTopStyle === "none" ? "" : metrics.borderTopColor,
+        plain: plain.join(", ") || "none",
+        ring,
+        ringColor,
+      };
+      measured.set(face, entry);
+      return entry;
+    };
     const rest = (card: HTMLElement) => {
       card.style.removeProperty("--card-beside");
+      delete card.dataset.stepping;
       const face = card.querySelector<HTMLElement>("[data-kind]");
       if (face) {
         face.style.removeProperty("clip-path");
@@ -1324,9 +1394,6 @@ export function TimelineApp() {
         face.style.removeProperty("filter");
         face.style.removeProperty("box-shadow");
         face.style.removeProperty("z-index");
-        delete face.dataset.castX;
-        delete face.dataset.castY;
-        delete face.dataset.castColor;
       }
       card.querySelectorAll(".card-step-line path").forEach((path) => path.setAttribute("d", ""));
       const shade = card.querySelector<SVGPathElement>(".card-step-shadow path");
@@ -1375,15 +1442,8 @@ export function TimelineApp() {
         const face = card.querySelector<HTMLElement>("[data-kind]");
         if (!face) continue;
         const box = face.getBoundingClientRect();
-        if (!face.dataset.castX) {
-          const found = offsetShadow(getComputedStyle(face).boxShadow);
-          face.dataset.castX = String(found?.x ?? 0);
-          face.dataset.castY = String(found?.y ?? 0);
-          if (found) face.dataset.castColor = found.color;
-        }
-        const castX = Number(face.dataset.castX) || 0;
-        const castY = Number(face.dataset.castY) || 0;
-        const cast = castX > 0.5 || castY > 0.5 ? { x: castX, y: castY, color: face.dataset.castColor || "currentColor" } : null;
+        const measuredFace = measureFace(face);
+        const cast = measuredFace.cast;
         const overlapTop = Math.max(box.top, zoneTop);
         const overlapBot = Math.min(box.bottom, zoneBot);
         const overlap = overlapBot - overlapTop;
@@ -1394,6 +1454,7 @@ export function TimelineApp() {
           rest(card);
           continue;
         }
+        card.dataset.stepping = "1";
         const host = face.closest("article");
         if (host && !host.dataset.stepH) {
           const resting = host.offsetHeight;
@@ -1404,12 +1465,7 @@ export function TimelineApp() {
         }
         const y0 = Math.max(0, overlapTop - box.top);
         const y1 = Math.min(box.height, overlapBot - box.top);
-        const metrics = getComputedStyle(face);
-        const slack = 12;
-        const padT = (parseFloat(metrics.marginTop) || 0) + slack;
-        const padB = (parseFloat(metrics.marginBottom) || 0) + slack;
-        const padL = (parseFloat(metrics.marginLeft) || 0) + slack;
-        const padR = (parseFloat(metrics.marginRight) || 0) + slack;
+        const { padT, padB, padL, padR } = measuredFace;
         const width = box.width;
         const height = box.height;
         const px = (x: number, y: number) => `${x.toFixed(1)}px ${y.toFixed(1)}px`;
@@ -1432,19 +1488,7 @@ export function TimelineApp() {
         pts.push(px(near, height + padB));
         face.style.clipPath = `polygon(${pts.join(",")})`;
         if (cast) {
-          const plain = getComputedStyle(face)
-            .boxShadow.split(/,(?![^(]*\))/)
-            .filter((layer) => {
-              const nums = layer
-                .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
-                .trim()
-                .split(/\s+/)
-                .map((part) => parseFloat(part))
-                .filter((part) => !Number.isNaN(part));
-              const blur = nums[2] ?? 0;
-              return blur >= 0.5 || !((nums[0] ?? 0) > 0.5 || (nums[1] ?? 0) > 0.5);
-            });
-          face.style.boxShadow = plain.join(", ") || "none";
+          face.style.boxShadow = measuredFace.plain;
           face.style.filter = "";
           face.style.zIndex = "1";
         }
@@ -1480,8 +1524,8 @@ export function TimelineApp() {
           const hostBox = host.getBoundingClientRect();
           const ox = box.left - hostBox.left;
           const oy = box.top - hostBox.top;
-          const border = parseFloat(metrics.borderTopWidth) || 1;
-          const color = metrics.borderTopStyle === "none" ? "" : metrics.borderTopColor;
+          const border = measuredFace.border;
+          const color = measuredFace.borderColor;
           const local: { x: number; y: number }[] = [];
           if (side === "right") {
             if (y0 > 0.5) local.push({ x: width, y: y0 }, { x: inner, y: y0 });
@@ -1518,7 +1562,7 @@ export function TimelineApp() {
               points.map((point, index) => `${index ? "L" : "M"} ${(ox + point.x).toFixed(1)} ${(oy + point.y).toFixed(1)}`).join(" "),
             );
           };
-          if (local.length > 1 && metrics.borderTopStyle === "double") {
+          if (local.length > 1 && measuredFace.borderStyle === "double") {
             const stripe = Math.max(1, Math.round(border / 3));
             draw(outerPath, shift(local, stripe / 2));
             draw(innerPath, shift(local, border - stripe / 2));
@@ -1528,26 +1572,10 @@ export function TimelineApp() {
               innerPath.style.stroke = color || "var(--color-border)";
               innerPath.style.strokeWidth = `${stripe}px`;
             }
-            let ring = 0;
-            let ringColor = "";
-            for (const layer of metrics.boxShadow.split(/,(?![^(]*\))/)) {
-              if (/\binset\b/.test(layer)) continue;
-              const ink = layer.match(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/)?.[0] ?? "";
-              const nums = layer
-                .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/g, "")
-                .trim()
-                .split(/\s+/)
-                .map((part) => parseFloat(part))
-                .filter((part) => !Number.isNaN(part));
-              if (Math.abs(nums[0] ?? 0) < 0.5 && Math.abs(nums[1] ?? 0) < 0.5 && (nums[2] ?? 0) < 0.5 && (nums[3] ?? 0) > 0.5) {
-                ring = nums[3];
-                ringColor = ink;
-              }
-            }
-            if (ringPath && ring > 0) {
-              draw(ringPath, shift(local, -ring / 2));
-              ringPath.style.stroke = ringColor;
-              ringPath.style.strokeWidth = `${ring}px`;
+            if (ringPath && measuredFace.ring > 0) {
+              draw(ringPath, shift(local, -measuredFace.ring / 2));
+              ringPath.style.stroke = measuredFace.ringColor;
+              ringPath.style.strokeWidth = `${measuredFace.ring}px`;
             } else ringPath?.setAttribute("d", "");
           } else {
             draw(outerPath, local);

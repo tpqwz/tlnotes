@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { citedQuotation, quotationFaces, type Note } from "./model.ts";
 import { applyLanguage, formatUiDate, languageChoices, languageCode, languageMatches, languageName, parseRoman, romanNumeral, speaksLanguage, SPOKEN } from "./language.ts";
-import { t } from "./i18n.ts";
+import { t, loadLanguage } from "./i18n.ts";
 import { smallImage } from "./small-image.ts";
 
 function quote(partial: Partial<Note> & Pick<Note, "content">): Note {
@@ -56,7 +56,7 @@ describe("language", () => {
     assert.notEqual(languageCode("Scots"), "gd");
   });
 
-  it("speaks those languages in the buttons, and keeps a bare menu to them", () => {
+  it("speaks those languages in the buttons, and keeps a bare menu to them", async () => {
     const word: Record<string, string> = {
       la: "Institūta",
       es: "Ajustes",
@@ -75,12 +75,14 @@ describe("language", () => {
     };
     for (const item of SPOKEN) {
       applyLanguage(item.id);
+      await loadLanguage(item.id);
       assert.equal(speaksLanguage(item.id), true);
       assert.notEqual(t("Settings"), "Settings");
       assert.notEqual(t("Search"), "Search");
     }
     for (const [code, settings] of Object.entries(word)) {
       applyLanguage(code);
+      await loadLanguage(code);
       assert.equal(t("Settings"), settings);
     }
     applyLanguage("xh");
@@ -94,7 +96,7 @@ describe("language", () => {
     applyLanguage("system");
   });
 
-  it("numbers a Latin date and a Latin count with Roman numerals", () => {
+  it("numbers a Latin date and a Latin count with Roman numerals", async () => {
     assert.equal(romanNumeral(0), "nulla");
     assert.equal(romanNumeral(4), "IV");
     assert.equal(romanNumeral(9), "IX");
@@ -104,6 +106,7 @@ describe("language", () => {
     assert.equal(parseRoman("iiii"), 4);
     assert.equal(parseRoman("nulla"), 0);
     applyLanguage("la");
+    await loadLanguage("la");
     const day = new Date(2026, 2, 14);
     assert.equal(formatUiDate(day, { month: "long", day: "numeric", year: "numeric" }), "XIV Mārtius MMXXVI");
     assert.equal(formatUiDate(day, { weekday: "long", month: "long", day: "numeric" }), "diēs Sāturnī, XIV Mārtiī");

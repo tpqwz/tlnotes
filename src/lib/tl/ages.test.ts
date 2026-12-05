@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ageNotes, cleanAgeSets, listedAgeSets, lifeYears, replaceAgeSet } from "./ages.ts";
 import { applyLanguage } from "./language.ts";
+import { loadLanguage } from "./i18n.ts";
 import { sampleNotes } from "./sample.ts";
 
 const born = { year: 1973, month: 10, day: 1 };
@@ -48,8 +49,9 @@ describe("life years", () => {
     assert.deepEqual(lifeYears({ year: 1800, month: 1, day: 1 }, now), { ok: false, reason: "long" });
   });
 
-  it("names the periods in the app language", () => {
+  it("names the periods in the app language", async () => {
     applyLanguage("la");
+    await loadLanguage("la");
     const notes = ageNotes(born, now);
     assert.equal(notes[0]?.content, "Aetās nulla");
     assert.equal(notes[12]?.content, "Aetās XII");
