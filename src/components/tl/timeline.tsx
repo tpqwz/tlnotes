@@ -41,6 +41,7 @@ export function Timeline({
   picking,
   flat,
   windowList,
+  awaitPreview,
 }: {
   notes: Note[];
   query: string;
@@ -59,6 +60,7 @@ export function Timeline({
   picking?: boolean;
   flat?: boolean;
   windowList?: boolean;
+  awaitPreview?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const held = useRef(false);
@@ -313,6 +315,7 @@ export function Timeline({
               onSweep={onSweep}
               selected={pickedSet.has(note.id)}
               picking={picking}
+              awaitPreview={awaitPreview}
             />
           ))
         )}
@@ -454,7 +457,7 @@ export function Timeline({
                 noteId={row.note.id}
                 flash={flashId === row.note.id}
                 rightHanded={rightHanded}
-                measureKey={`${row.note.edited}:${row.note.content.length}:${row.note.tags.length}:${row.note.done ? 1 : 0}`}
+                measureKey={`${row.note.edited}:${row.note.content.length}:${row.note.tags.length}:${row.note.done ? 1 : 0}:${row.note.imageFacts?.width ?? 0}x${row.note.imageFacts?.height ?? 0}:${row.note.preview?.kept ? 1 : 0}:${row.note.preview?.image ? 1 : 0}:${row.note.preview?.line ? 1 : 0}`}
               >
                 <NoteCard
                   note={row.note}
@@ -468,6 +471,7 @@ export function Timeline({
                   onSweep={onSweep}
                   selected={pickedSet.has(row.note.id)}
                   picking={picking}
+                  awaitPreview={awaitPreview}
                 />
               </WindowedNote>
             ) : (
@@ -484,6 +488,7 @@ export function Timeline({
                   onSweep={onSweep}
                   selected={pickedSet.has(row.note.id)}
                   picking={picking}
+                  awaitPreview={awaitPreview}
                 />
               </div>
             );

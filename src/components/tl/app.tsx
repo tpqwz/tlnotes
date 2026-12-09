@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode, type Ref } from "react";
 import { Eye, EyeOff, Filter, Home, ListTodo, Paperclip, Search, Settings, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { TIMELINE_TYPES, cleanMediaFacts, collectTags, isPageType, linkFromText, noteMatches, parseImport, quotationFromText, typeLabel, type Filters, type MediaFacts, type Note } from "@/lib/tl/model";
@@ -120,9 +120,11 @@ export function TimelineApp() {
   const [taskSort, setTaskSort] = useState<TaskSort>("order");
   const [locked, setLocked] = useState(false);
   const [deviceUnlock, setDeviceUnlock] = useState(false);
-  const [place, setPlace] = useState("");
+  const [jumpPlace, setJumpPlace] = useState("");
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpIndex, setJumpIndex] = useState<{ year: number; months: string[] }[]>([]);
+  const fitHeader = useRef<() => void>(() => {});
+  const requestFit = useCallback(() => fitHeader.current(), []);
   const skipRestore = useRef(false);
   const wantPresent = useRef(false);
   const pushTrail = useRef(false);
@@ -590,15 +592,17 @@ export function TimelineApp() {
       });
       setCompactMark((current) => (current === needsCompact ? current : needsCompact));
     };
+    fitHeader.current = fit;
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [view, taskMode, place]);
+  }, [view, taskMode]);
 
   function openJump() {
     const root = scrollRef.current;
     if (!root) return;
+    setJumpPlace(placeSnapshot());
     setJumpIndex(collectMarks(root));
     setJumpOpen(true);
   }
@@ -1241,12 +1245,11 @@ export function TimelineApp() {
   useLayoutEffect(() => {
     const root = scrollRef.current;
     if (!root || view !== "timeline" || taskMode) {
-      setPlace("");
+      publishPlace("");
       return;
     }
     spotsRef.current = collectSpots(root);
-    const next = placeFromSpots(spotsRef.current, root.scrollTop);
-    setPlace((current) => (current === next ? current : next));
+    publishPlace(placeFromSpots(spotsRef.current, root.scrollTop));
     const observer = new ResizeObserver(() => {
       const current = scrollRef.current;
       if (!current) return;
@@ -1761,14 +1764,7 @@ export function TimelineApp() {
             {compactMark ? "TLN" : "TLNotes"}
           </button>
           {view === "timeline" && !taskMode ? (
-            place ? (
-              <>
-                <span className="shrink-0 text-muted/50">/</span>
-                <button type="button" data-crumb="" className="min-w-0 shrink truncate text-left hover:text-primary" onClick={openJump}>
-                  {place.split(" ").map((part) => uiNumeral(part)).join(" ")}
-                </button>
-              </>
-            ) : null
+            <PlaceCrumb onOpen={openJump} onFit={requestFit} />
           ) : (
             <>
               <span className="shrink-0 text-muted/50">/</span>
@@ -1891,8 +1887,7 @@ export function TimelineApp() {
             if (placeFrame.current) return;
             placeFrame.current = window.requestAnimationFrame(() => {
               placeFrame.current = 0;
-              const nextPlace = placeFromSpots(spotsRef.current, root.scrollTop);
-              setPlace((current) => (current === nextPlace ? current : nextPlace));
+              publishPlace(placeFromSpots(spotsRef.current, root.scrollTop));
             });
           }}
         >
@@ -2195,6 +2190,7 @@ export function TimelineApp() {
                     }))
                   }
                   windowList={data.settings.windowList}
+                  awaitPreview={data.settings.linkPreviews !== false}
                 />
               ) : (
                 <Timeline
@@ -2219,6 +2215,7 @@ export function TimelineApp() {
                     }))
                   }
                   windowList={data.settings.windowList}
+                  awaitPreview={data.settings.linkPreviews !== false}
                 />
               )}
             </div>
@@ -2369,7 +2366,7 @@ export function TimelineApp() {
           toast.success(t("Tasks filtered"));
         }}
       />
-      <JumpDialog open={jumpOpen} place={place} index={jumpIndex} onClose={() => setJumpOpen(false)} onJump={jumpTo} />
+      <JumpDialog open={jumpOpen} place={jumpPlace} index={jumpIndex} onClose={() => setJumpOpen(false)} onJump={jumpTo} />
       <ConfirmDialog state={confirm} onCancel={() => setConfirm(null)} />
       <Modal open={tagMany} onOpenChange={setTagMany} seat="hand" title={t("Tag")} info={t("The tag is added to every selected note. Tags they already have stay.")}>
         <div className="flex gap-2">
@@ -2426,6 +2423,42 @@ function collectMarks(root: HTMLElement) {
     }
   }
   return [...map.entries()].map(([yearNumber, months]) => ({ year: yearNumber, months }));
+}
+
+let placeNow = "";
+const placeListeners = new Set<() => void>();
+
+function subscribePlace(listener: () => void) {
+  placeListeners.add(listener);
+  return () => {
+    placeListeners.delete(listener);
+  };
+}
+
+function placeSnapshot() {
+  return placeNow;
+}
+
+function publishPlace(next: string) {
+  if (next === placeNow) return;
+  placeNow = next;
+  for (const listener of placeListeners) listener();
+}
+
+function PlaceCrumb({ onOpen, onFit }: { onOpen: () => void; onFit: () => void }) {
+  const place = useSyncExternalStore(subscribePlace, placeSnapshot, placeSnapshot);
+  useLayoutEffect(() => {
+    onFit();
+  }, [place, onFit]);
+  if (!place) return null;
+  return (
+    <>
+      <span className="shrink-0 text-muted/50">/</span>
+      <button type="button" data-crumb="" className="min-w-0 shrink truncate text-left hover:text-primary" onClick={onOpen}>
+        {place.split(" ").map((part) => uiNumeral(part)).join(" ")}
+      </button>
+    </>
+  );
 }
 
 type Spot = { top: number; kind: string; label: string; day: string };

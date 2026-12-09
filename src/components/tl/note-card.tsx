@@ -44,7 +44,8 @@ export const NoteCard = memo(NoteCardView, (prev, next) =>
   prev.plain === next.plain &&
   prev.holdToMove === next.holdToMove &&
   prev.selected === next.selected &&
-  prev.picking === next.picking,
+  prev.picking === next.picking &&
+  prev.awaitPreview === next.awaitPreview,
 );
 function NoteCardView({
   note,
@@ -60,6 +61,7 @@ function NoteCardView({
   onSweep,
   selected,
   picking,
+  awaitPreview,
 }: {
   note: Note;
   query: string;
@@ -74,6 +76,7 @@ function NoteCardView({
   onSweep?: (id: string) => void;
   selected?: boolean;
   picking?: boolean;
+  awaitPreview?: boolean;
 }) {
   const [revealed, setRevealed] = useState(false);
   const [linkMenu, setLinkMenu] = useState<{ href: string; left: number; top: number } | null>(null);
@@ -349,9 +352,7 @@ function NoteCardView({
       >
         <div className="min-w-0 flex-1">
           <div className={cn(note.type === "quotation" && "min-h-11 pr-11")}>
-          {picture && (
-            <img src={picture} alt="" className="mb-3 max-h-40 w-full rounded-xl object-cover" />
-          )}
+          <Picture src={picture} facts={note.imageFacts} />
           <MediaFactsLine facts={note.imageFacts} />
           {clipSrc && (
             <div className="mb-3" data-no-press>
@@ -405,11 +406,17 @@ function NoteCardView({
           ) : null}
           {note.type === "link" && safeHref(note.url ?? "") && (
             <div className="mt-2 flex flex-col gap-2">
+              {awaitPreview && !note.preview?.bare && !note.preview?.kept && !note.preview?.line && !note.preview?.image ? (
+                <div className="h-9" aria-hidden="true" />
+              ) : null}
               {(note.preview?.image || note.preview?.line) && (
                 <button
                   type="button"
                   data-no-press
-                  className="link-preview flex items-center gap-3 text-left text-sm text-primary select-none"
+                  className={cn(
+                    "link-preview flex items-center gap-3 text-left text-sm text-primary select-none",
+                    !note.preview?.image && "min-h-9",
+                  )}
                   style={{ WebkitTouchCallout: "none" }}
                   aria-label={t("Share or copy link")}
                   onClick={(event) => event.stopPropagation()}
@@ -425,17 +432,20 @@ function NoteCardView({
                   }}
                   onPointerDown={(event) => holdLink(event, safeHref(note.url ?? ""))}
                 >
-                  {previewImage && (
-                    <img
-                      src={previewImage}
-                      alt=""
-                      draggable={false}
-                      className="h-14 w-24 shrink-0 rounded-md object-cover"
-                      onError={(event) => {
-                        event.currentTarget.remove();
-                      }}
-                    />
-                  )}
+                  {note.preview?.image &&
+                    (previewImage ? (
+                      <img
+                        src={previewImage}
+                        alt=""
+                        draggable={false}
+                        className="h-14 w-24 shrink-0 rounded-md object-cover"
+                        onError={(event) => {
+                          event.currentTarget.remove();
+                        }}
+                      />
+                    ) : (
+                      <span className="h-14 w-24 shrink-0 rounded-md bg-bg" aria-hidden="true" />
+                    ))}
                   <span className="min-w-0">
                     {note.preview?.site && (
                       <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{note.preview.site}</span>
@@ -627,6 +637,22 @@ function NoteCardView({
         document.body,
       )}
     </>
+  );
+}
+
+function Picture({ src, facts }: { src: string; facts: Note["imageFacts"] }) {
+  const ratio = facts?.width && facts?.height ? { aspectRatio: `${facts.width} / ${facts.height}` } : undefined;
+  if (!src && !ratio) return null;
+  if (!src) return <div className="mb-3 max-h-40 w-full rounded-xl bg-bg" style={ratio} />;
+  return (
+    <img
+      src={src}
+      alt=""
+      width={facts?.width}
+      height={facts?.height}
+      className="mb-3 h-auto max-h-40 w-full rounded-xl object-cover"
+      style={ratio}
+    />
   );
 }
 
